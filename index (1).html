@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Самочувствие</title>
+<script src="https://st.max.ru/js/max-web-app.js"></script>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --text:#1c1d21; --muted:#646874; --line:#e2e4e9; --empty:#e5e7eb;
+          --green:#2e9e5b; --yellow:#e0a800; --red:#d64545; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#17181c; --card:#23252b; --text:#f1f2f4; --muted:#a2a6b2; --line:#353841; --empty:#3a3d46; }
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font:16px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--text); padding:24px 16px; }
+  main { max-width:420px; margin:0 auto; }
+  h1 { font-size:22px; margin-bottom:4px; }
+  .hint { color:var(--muted); margin-bottom:20px; }
+  .card { display:block; width:100%; text-align:left; background:var(--card); color:inherit; font:inherit;
+          border:1px solid var(--line); border-radius:16px; padding:20px; margin-bottom:12px; cursor:pointer; }
+  .row { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
+  .name, .score { font-size:18px; font-weight:600; }
+  .score { white-space:nowrap; }
+  .bar { display:grid; grid-template-columns:repeat(10,1fr); gap:3px; margin-top:14px; }
+  .bar i { height:10px; border-radius:3px; background:var(--empty); }
+  .good .bar i.on { background:var(--green); }
+  .mid .bar i.on { background:var(--yellow); }
+  .bad .bar i.on { background:var(--red); }
+  .grid { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; }
+  .num { aspect-ratio:1; font:600 20px system-ui, sans-serif; border-radius:14px; cursor:pointer;
+         border:1px solid var(--line); background:var(--card); color:inherit; }
+  .num[aria-pressed="true"] { border:2px solid var(--text); }
+  .back { background:none; border:0; color:var(--muted); font:inherit; padding:0 0 16px; cursor:pointer; }
+  .help { background:var(--card); border:2px solid var(--red); border-radius:16px; padding:16px; }
+  .help p + p { margin-top:10px; }
+  .help a { color:inherit; font-weight:600; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <section id="home">
+    <h1>Как вы сегодня?</h1>
+    <p class="hint">Нажмите на то, что хотите оценить.</p>
+    <button class="card" data-kind="body">
+      <span class="row"><span class="name">Физическое состояние</span><span class="score"></span></span>
+      <span class="bar" aria-hidden="true"></span>
+    </button>
+    <button class="card" data-kind="mind">
+      <span class="row"><span class="name">Психологическое состояние</span><span class="score"></span></span>
+      <span class="bar" aria-hidden="true"></span>
+    </button>
+    <div class="help" id="help" role="alert" hidden></div>
+  </section>
+
+  <section id="scale" hidden>
+    <button class="back" id="back">← Назад</button>
+    <h1 id="question"></h1>
+    <p class="hint">1 — совсем плохо, 10 — отлично.</p>
+    <div class="grid" id="grid"></div>
+  </section>
+</main>
+
+<script>
+const KEY = 'checkins';
+const wa = window.WebApp;
+const inMax = Boolean(wa && wa.initData);   // в обычном браузере false
+const $ = id => document.getElementById(id);
+const QUESTIONS = { body: 'Физическое состояние', mind: 'Психологическое состояние' };
+
+const HELP = {
+  mind: 'Сейчас тяжело. Напишите или позвоните близкому человеку. Экстренная психологическая помощь МЧС, круглосуточно: <a href="tel:+74959895050">+7 495 989-50-50</a>. Если есть мысли навредить себе или вы в опасности, звоните <a href="tel:112">112</a>.',
+  body: 'Физически плохо: отложите что можно и свяжитесь с врачом. Если состояние резко ухудшается, звоните <a href="tel:112">112</a>.'
+};
+
+let data = {};      // { "2026-12-27": { body: 7, mind: 5 } }
+let kind = null;    // что сейчас оцениваем
+
+function today() {  // местная дата, а не UTC
+  const d = new Date();
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()]
+    .map(n => String(n).padStart(2, '0')).join('-');
+}
+
+const withTimeout = (p, ms = 1500) =>
+  Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
+
+async function load() {
+  let raw = null;
+  if (inMax) {
+    try { raw = (await withTimeout(wa.DeviceStorage.getItem(KEY))).value; } catch (e) {}
+  }
+  if (!raw) { try { raw = localStorage.getItem(KEY); } catch (e) {} }
+  try { return JSON.parse(raw) || {}; } catch (e) { return {}; }
+}
+
+function save() {
+  data = Object.fromEntries(Object.entries(data).sort().slice(-30));  // храним 30 дней
+  const raw = JSON.stringify(data);
+  try { localStorage.setItem(KEY, raw); } catch (e) {}
+  if (inMax) { try { wa.DeviceStorage.setItem(KEY, raw).catch(() => {}); } catch (e) {} }
+}
+
+const level = n => n >= 8 ? 'good' : n >= 5 ? 'mid' : 'bad';
+
+function render() {
+  const day = data[today()] || {};
+  document.querySelectorAll('.card').forEach(card => {
+    const v = day[card.dataset.kind];
+    card.classList.remove('good', 'mid', 'bad');
+    if (v) card.classList.add(level(v));
+    card.querySelector('.score').textContent = v ? v + '/10' : 'оценить';
+    card.querySelector('.bar').innerHTML =
+      Array.from({ length: 10 }, (_, i) => `<i class="${i < v ? 'on' : ''}"></i>`).join('');
+  });
+  const help = ['mind', 'body'].filter(k => day[k] && day[k] <= 3);
+  $('help').innerHTML = help.map(k => `<p>${HELP[k]}</p>`).join('');
+  $('help').hidden = help.length === 0;
+}
+
+function showScale(k) {
+  kind = k;
+  $('question').textContent = QUESTIONS[k];
+  const current = (data[today()] || {})[k];
+  [...$('grid').children].forEach((b, i) => b.setAttribute('aria-pressed', String(i + 1 === current)));
+  $('home').hidden = true;
+  $('scale').hidden = false;
+  if (inMax) { try { wa.BackButton.show(); } catch (e) {} }
+}
+
+function showHome() {
+  $('scale').hidden = true;
+  $('home').hidden = false;
+  if (inMax) { try { wa.BackButton.hide(); } catch (e) {} }
+}
+
+async function pick(n) {
+  const k = kind;
+  await ready;                       // чтобы не затереть историю
+  data[today()] = { ...data[today()], [k]: n };
+  save();
+  render();
+  showHome();
+  if (inMax) { try { wa.HapticFeedback.impactOccurred('light').catch(() => {}); } catch (e) {} }
+}
+
+for (let n = 1; n <= 10; n++) {
+  const b = document.createElement('button');
+  b.className = 'num';
+  b.textContent = n;
+  b.onclick = () => pick(n);
+  $('grid').appendChild(b);
+}
+document.querySelectorAll('.card').forEach(c => c.onclick = () => showScale(c.dataset.kind));
+$('back').onclick = showHome;
+if (inMax) { try { wa.BackButton.onClick(showHome); } catch (e) {} }
+document.addEventListener('visibilitychange', render);
+
+render();
+const ready = load().then(stored => { data = stored; render(); });
+</script>
+</body>
+</html>
