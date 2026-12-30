@@ -27,10 +27,31 @@
   .mid .bar i.on { background:var(--yellow); }
   .bad .bar i.on { background:var(--red); }
   .grid { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; }
+  .nutrition-list { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .nutrition-item { min-height:58px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--text); font:inherit; text-align:left; padding:10px 12px; cursor:pointer; }
+  .nutrition-item[aria-pressed="true"] { border:2px solid var(--red); }
+  .nutrition-score { margin-bottom:12px; font-size:20px; font-weight:700; }
   .num { aspect-ratio:1; font:600 20px system-ui, sans-serif; border-radius:14px; cursor:pointer;
          border:1px solid var(--line); background:var(--card); color:inherit; }
   .num[aria-pressed="true"] { border:2px solid var(--text); }
   .back { background:none; border:0; color:var(--muted); font:inherit; padding:0 0 16px; cursor:pointer; }
+  .subgrid { display:grid; gap:10px; }
+  .subcategory { min-height:64px; display:flex; align-items:center; justify-content:space-between; }
+  .subcategory .score { color:var(--muted); font-size:15px; }
+  .detail-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:-4px 0 12px; }
+  .detail-button { min-height:44px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--text); font:inherit; cursor:pointer; }
+  .calendar { margin-top:8px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; }
+  .calendar-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+  .calendar-head button { width:36px; height:36px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--text); cursor:pointer; }
+  .calendar-month { font-weight:700; }
+  .weekdays, .calendar-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+  .weekdays { margin-bottom:6px; color:var(--muted); font-size:12px; text-align:center; }
+  .day { aspect-ratio:1; position:relative; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--text); cursor:pointer; }
+  .day.empty { cursor:default; }
+  .day.other { color:var(--muted); }
+  .day.selected { border:2px solid var(--text); font-weight:700; }
+  .day.today:not(.selected) { border-color:var(--line); }
+  .day.has-data::after { content:''; position:absolute; width:5px; height:5px; border-radius:50%; background:var(--green); bottom:4px; left:50%; transform:translateX(-50%); }
   .help { background:var(--card); border:2px solid var(--red); border-radius:16px; padding:16px; }
   .help p + p { margin-top:10px; }
   .help a { color:inherit; font-weight:600; }
@@ -50,13 +71,84 @@
       <span class="row"><span class="name">Психологическое состояние</span><span class="score"></span></span>
       <span class="bar" aria-hidden="true"></span>
     </button>
+    <div class="detail-actions">
+      <button class="detail-button" id="bodyDetails" type="button">Уточнить физическое</button>
+      <button class="detail-button" id="mindDetails" type="button">Уточнить психологическое</button>
+    </div>
+    <div class="calendar" aria-label="Календарь состояния">
+      <div class="calendar-head">
+        <button id="prevMonth" type="button" aria-label="Предыдущий месяц">←</button>
+        <span class="calendar-month" id="calendarMonth"></span>
+        <button id="nextMonth" type="button" aria-label="Следующий месяц">→</button>
+      </div>
+      <div class="weekdays" aria-hidden="true">
+        <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
+      </div>
+      <div class="calendar-grid" id="calendarGrid"></div>
+    </div>
     <div class="help" id="help" role="alert" hidden></div>
+  </section>
+
+  <section id="bodyMenu" hidden>
+    <button class="back" id="bodyBack">← Назад</button>
+    <h1>Физическое состояние</h1>
+    <p class="hint">Выберите, что хотите оценить.</p>
+    <div class="subgrid">
+      <button class="card subcategory" data-subkind="nutrition">
+        <span class="name">Питание</span><span class="score"></span>
+      </button>
+      <button class="card subcategory" data-subkind="sleep">
+        <span class="name">Сон</span><span class="score"></span>
+      </button>
+      <button class="card subcategory" data-subkind="stress">
+        <span class="name">Стресс</span><span class="score"></span>
+      </button>
+      <button class="card subcategory" data-subkind="habits">
+        <span class="name">Вредные привычки</span><span class="score"></span>
+      </button>
+    </div>
+  </section>
+
+  <section id="mindMenu" hidden>
+    <button class="back" id="mindBack">← Назад</button>
+    <h1>Психологическое состояние</h1>
+    <p class="hint">Выберите, что хотите оценить.</p>
+    <div class="subgrid">
+      <button class="card subcategory" data-subkind="mind_mood">
+        <span class="name">Настроение</span><span class="score"></span>
+      </button>
+      <button class="card subcategory" data-subkind="mind_anxiety">
+        <span class="name">Тревожность</span><span class="score"></span>
+      </button>
+      <button class="card subcategory" data-subkind="mind_energy">
+        <span class="name">Энергия</span><span class="score"></span>
+      </button>
+    </div>
+  </section>
+
+  <section id="habitsMenu" hidden>
+    <button class="back" id="habitsBack">← Назад</button>
+    <h1>Вредные привычки</h1>
+    <p class="hint">Выберите привычку для оценки.</p>
+    <div class="subgrid">
+      <button class="card subcategory" data-subkind="habits_cigarettes">
+        <span class="name">Сигареты</span><span class="score"></span>
+      </button>
+      <button class="card subcategory" data-subkind="habits_alcohol">
+        <span class="name">Алкоголь</span><span class="score"></span>
+      </button>
+      <button class="card subcategory" data-subkind="habits_substances">
+        <span class="name">Вещества</span><span class="score"></span>
+      </button>
+    </div>
   </section>
 
   <section id="scale" hidden>
     <button class="back" id="back">← Назад</button>
     <h1 id="question"></h1>
-    <p class="hint">1 — совсем плохо, 10 — отлично.</p>
+    <p class="hint" id="scaleHint">1 — совсем плохо, 10 — отлично.</p>
+    <div class="nutrition-score" id="nutritionScore" hidden></div>
+    <div class="nutrition-score" id="habitsScore" hidden></div>
     <div class="grid" id="grid"></div>
   </section>
 </main>
@@ -73,8 +165,11 @@ const HELP = {
   body: 'Физически плохо: отложите что можно и свяжитесь с врачом. Если состояние резко ухудшается, звоните <a href="tel:112">112</a>.'
 };
 
-let data = {};      // { "2026-12-27": { body: 7, mind: 5 } }
+let data = {};      // отдельные показатели за дату
 let kind = null;    // что сейчас оцениваем
+let subkind = null; // подкатегория физического состояния
+let selectedDate = today();
+let calendarDate = new Date();
 
 function today() {  // местная дата, а не UTC
   const d = new Date();
@@ -103,57 +198,362 @@ function save() {
 
 const level = n => n >= 8 ? 'good' : n >= 5 ? 'mid' : 'bad';
 
+function dateKey(year, month, date) {
+  return [year, month + 1, date]
+    .map(n => String(n).padStart(2, '0')).join('-');
+}
+
+function renderCalendar() {
+  const year = calendarDate.getFullYear();
+  const month = calendarDate.getMonth();
+  const monthNames = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
+    'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  $('calendarMonth').textContent = monthNames[month] + ' ' + year;
+
+  const grid = $('calendarGrid');
+  grid.innerHTML = '';
+  const firstDay = new Date(year, month, 1);
+  const mondayOffset = (firstDay.getDay() + 6) % 7;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  for (let i = 0; i < mondayOffset; i++) {
+    const empty = document.createElement('span');
+    empty.className = 'day empty';
+    grid.appendChild(empty);
+  }
+
+  for (let date = 1; date <= daysInMonth; date++) {
+    const key = dateKey(year, month, date);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'day';
+    button.textContent = date;
+    button.dataset.date = key;
+    if (data[key]) button.classList.add('has-data');
+    if (key === today()) button.classList.add('today');
+    if (key === selectedDate) button.classList.add('selected');
+    button.onclick = () => {
+      selectedDate = key;
+      render();
+    };
+    grid.appendChild(button);
+  }
+}
+
 function render() {
-  const day = data[today()] || {};
-  document.querySelectorAll('.card').forEach(card => {
-    const v = day[card.dataset.kind];
+  const day = data[selectedDate] || {};
+  const habitsScore = Number.isFinite(day.body_habits) ? day.body_habits : null;
+  const bodyScore = day.body;
+
+  document.querySelectorAll('.card[data-kind]').forEach(card => {
+    const v = card.dataset.kind === 'body' ? bodyScore : day[card.dataset.kind];
     card.classList.remove('good', 'mid', 'bad');
     if (v) card.classList.add(level(v));
     card.querySelector('.score').textContent = v ? v + '/10' : 'оценить';
     card.querySelector('.bar').innerHTML =
       Array.from({ length: 10 }, (_, i) => `<i class="${i < v ? 'on' : ''}"></i>`).join('');
   });
-  const help = ['mind', 'body'].filter(k => day[k] && day[k] <= 3);
+  document.querySelectorAll('.subcategory').forEach(button => {
+    const name = button.dataset.subkind;
+    let value;
+    if (name === 'habits') value = habitsScore;
+    else if (name.startsWith('mind_')) value = day[name];
+    else value = day['body_' + name];
+    if (name === 'sleep' && value) button.querySelector('.score').textContent = value + ' ч';
+    else if (name === 'nutrition' && value) button.querySelector('.score').textContent = value + '/10';
+    else button.querySelector('.score').textContent = value ? value + '/10' : 'оценить';
+  });
+
+  const help = ['mind', 'body'].filter(k => {
+    if (k === 'body') return bodyScore && bodyScore <= 3;
+    return day[k] && day[k] <= 3;
+  });
   $('help').innerHTML = help.map(k => `<p>${HELP[k]}</p>`).join('');
   $('help').hidden = help.length === 0;
+  renderCalendar();
 }
+
+const SUBQUESTIONS = {
+  nutrition: 'Питание',
+  sleep: 'Сон',
+  stress: 'Стресс',
+  habits_cigarettes: 'Сигареты',
+  habits_alcohol: 'Алкоголь',
+  habits_substances: 'Вещества',
+  mind_mood: 'Настроение',
+  mind_anxiety: 'Тревожность',
+  mind_energy: 'Энергия'
+};
 
 function showScale(k) {
   kind = k;
-  $('question').textContent = QUESTIONS[k];
-  const current = (data[today()] || {})[k];
-  [...$('grid').children].forEach((b, i) => b.setAttribute('aria-pressed', String(i + 1 === current)));
-  $('home').hidden = true;
-  $('scale').hidden = false;
+  subkind = null;
+  if (k === 'body' || k === 'mind') {
+    $('question').textContent = QUESTIONS[k];
+    $('grid').className = 'grid';
+    $('nutritionScore').hidden = true;
+    $('habitsScore').hidden = true;
+    const current = (data[selectedDate] || {})[k];
+    buildScale(10);
+    $('scaleHint').textContent = '1 — совсем плохо, 10 — отлично.';
+    [...$('grid').children].forEach((b, i) => b.setAttribute('aria-pressed', String(i + 1 === current)));
+    $('home').hidden = true;
+    $('bodyMenu').hidden = true;
+    $('mindMenu').hidden = true;
+    $('habitsMenu').hidden = true;
+    $('scale').hidden = false;
+  }
   if (inMax) { try { wa.BackButton.show(); } catch (e) {} }
 }
 
-function showHome() {
+function showSubcategory(name) {
+  if (name.startsWith('mind_')) {
+    kind = 'mind';
+    subkind = name;
+    $('question').textContent = SUBQUESTIONS[name];
+    $('grid').className = 'grid';
+    $('nutritionScore').hidden = true;
+    $('habitsScore').hidden = true;
+    buildScale(10);
+    $('scaleHint').textContent = '1 — совсем плохо, 10 — отлично.';
+    const current = (data[selectedDate] || {})[name];
+    [...$('grid').children].forEach((b, i) => b.setAttribute('aria-pressed', String(i + 1 === current)));
+    $('mindMenu').hidden = true;
+    $('scale').hidden = false;
+    return;
+  }
+  kind = 'body';
+  if (name === 'habits') {
+    subkind = 'habits';
+    buildHabitsSelector();
+    $('bodyMenu').hidden = true;
+    $('mindMenu').hidden = true;
+    $('habitsMenu').hidden = true;
+    $('scale').hidden = false;
+    if (inMax) { try { wa.BackButton.show(); } catch (e) {} }
+    return;
+  }
+  subkind = name;
+  $('question').textContent = SUBQUESTIONS[name];
+  if (name === 'nutrition') {
+    buildNutritionSelector();
+    $('bodyMenu').hidden = true;
+    $('mindMenu').hidden = true;
+    $('habitsMenu').hidden = true;
+    $('scale').hidden = false;
+    return;
+  }
+  const sleepMode = name === 'sleep';
+  $('grid').className = 'grid';
+  $('nutritionScore').hidden = true;
+  $('habitsScore').hidden = true;
+  buildScale(sleepMode ? 24 : 10);
+  $('scaleHint').textContent = sleepMode ? 'Укажите количество часов сна.' : '1 — совсем плохо, 10 — отлично.';
+  const current = (data[selectedDate] || {})['body_' + name];
+  [...$('grid').children].forEach((b, i) => b.setAttribute('aria-pressed', String(i + 1 === current)));
+  $('bodyMenu').hidden = true;
+  $('habitsMenu').hidden = true;
+  $('scale').hidden = false;
+}
+
+function showBodyDetails() {
+  subkind = null;
   $('scale').hidden = true;
+  $('mindMenu').hidden = true;
+  $('habitsMenu').hidden = true;
+  $('bodyMenu').hidden = false;
+  $('home').hidden = true;
+}
+
+function showMindMenu() {
+  subkind = null;
+  $('scale').hidden = true;
+  $('bodyMenu').hidden = true;
+  $('habitsMenu').hidden = true;
+  $('mindMenu').hidden = false;
+  $('home').hidden = true;
+}
+
+function showHabitsMenu() {
+  subkind = null;
+  $('scale').hidden = true;
+  $('bodyMenu').hidden = true;
+  $('habitsMenu').hidden = false;
+  $('home').hidden = true;
+}
+
+function showBodyMenu() {
+  subkind = null;
+  $('scale').hidden = true;
+  $('habitsMenu').hidden = true;
+  $('mindMenu').hidden = true;
+  $('bodyMenu').hidden = false;
+  $('home').hidden = true;
+}
+
+function showHome() {
+  subkind = null;
+  kind = null;
+  $('scale').hidden = true;
+  $('bodyMenu').hidden = true;
+  $('mindMenu').hidden = true;
+  $('habitsMenu').hidden = true;
   $('home').hidden = false;
   if (inMax) { try { wa.BackButton.hide(); } catch (e) {} }
 }
 
+function back() {
+  if (subkind === 'habits') showBodyMenu();
+  else if (subkind && subkind.startsWith('mind_')) showMindMenu();
+  else if (subkind && subkind.startsWith('habits_')) showHabitsMenu();
+  else if (subkind) showBodyMenu();
+  else if (!$('mindMenu').hidden) showHome();
+  else if (!$('habitsMenu').hidden) showBodyMenu();
+  else if (!$('bodyMenu').hidden) showHome();
+  else showHome();
+}
+
 async function pick(n) {
-  const k = kind;
+  const k = subkind
+    ? (subkind.startsWith('mind_') ? subkind : 'body_' + subkind)
+    : kind;
   await ready;                       // чтобы не затереть историю
-  data[today()] = { ...data[today()], [k]: n };
+  data[selectedDate] = { ...data[selectedDate], [k]: n };
   save();
   render();
-  showHome();
+  if (subkind === 'habits') buildHabitsSelector();
+  else if (subkind && subkind.startsWith('mind_')) showMindMenu();
+  else if (subkind && subkind.startsWith('habits_')) showHabitsMenu();
+  else if (subkind) showBodyMenu();
+  else showHome();
   if (inMax) { try { wa.HapticFeedback.impactOccurred('light').catch(() => {}); } catch (e) {} }
 }
 
-for (let n = 1; n <= 10; n++) {
-  const b = document.createElement('button');
-  b.className = 'num';
-  b.textContent = n;
-  b.onclick = () => pick(n);
-  $('grid').appendChild(b);
+const HARMFUL_FOOD = [
+  'Сладости', 'Выпечка', 'Фастфуд', 'Газировка', 'Жареное',
+  'Чипсы', 'Полуфабрикаты', 'Майонез и соусы', 'Энергетики', 'Перекусы'
+];
+
+function buildNutritionSelector() {
+  $('scaleHint').textContent = 'Отметьте вредные продукты за этот день.';
+  $('nutritionScore').hidden = false;
+  const day = data[selectedDate] || {};
+  const selected = Array.isArray(day.body_nutrition_items) ? day.body_nutrition_items : [];
+
+  $('grid').className = 'nutrition-list';
+  $('grid').innerHTML = '';
+
+  HARMFUL_FOOD.forEach(item => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'nutrition-item';
+    button.textContent = item;
+    button.setAttribute('aria-pressed', String(selected.includes(item)));
+    button.onclick = () => {
+      const currentDay = data[selectedDate] || {};
+      const currentItems = Array.isArray(currentDay.body_nutrition_items)
+        ? [...currentDay.body_nutrition_items]
+        : [];
+      const index = currentItems.indexOf(item);
+      if (index >= 0) currentItems.splice(index, 1);
+      else currentItems.push(item);
+
+      const score = Math.max(0, 10 - currentItems.length);
+      data[selectedDate] = {
+        ...currentDay,
+        body_nutrition_items: currentItems,
+        body_nutrition: score
+      };
+      save();
+      render();
+      buildNutritionSelector();
+    };
+    $('grid').appendChild(button);
+  });
+
+  const score = Math.max(0, 10 - selected.length);
+  $('nutritionScore').textContent = 'Баллы питания: ' + score + '/10';
 }
-document.querySelectorAll('.card').forEach(c => c.onclick = () => showScale(c.dataset.kind));
-$('back').onclick = showHome;
-if (inMax) { try { wa.BackButton.onClick(showHome); } catch (e) {} }
+
+const HARMFUL_HABITS = [
+  'Курение', 'Алкоголь', 'Энергетики', 'Вейп', 'Наркотические вещества',
+  'Ночное переедание', 'Поздний сон', 'Мобильный перед сном', 'Чрезмерный кофе', 'Незаконные вещества'
+];
+
+function buildHabitsSelector() {
+  $('question').textContent = 'Вредные привычки';
+  $('scaleHint').textContent = 'Отметьте вредные привычки за этот день.';
+  $('nutritionScore').hidden = true;
+  $('habitsScore').hidden = false;
+  const day = data[selectedDate] || {};
+  const selected = Array.isArray(day.body_habits_items) ? day.body_habits_items : [];
+
+  $('grid').className = 'nutrition-list';
+  $('grid').innerHTML = '';
+
+  HARMFUL_HABITS.forEach(item => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'nutrition-item';
+    button.textContent = item;
+    button.setAttribute('aria-pressed', String(selected.includes(item)));
+    button.onclick = () => {
+      const currentDay = data[selectedDate] || {};
+      const currentItems = Array.isArray(currentDay.body_habits_items)
+        ? [...currentDay.body_habits_items]
+        : [];
+      const index = currentItems.indexOf(item);
+      if (index >= 0) currentItems.splice(index, 1);
+      else currentItems.push(item);
+
+      data[selectedDate] = {
+        ...currentDay,
+        body_habits_items: currentItems,
+        body_habits: Math.max(0, 10 - currentItems.length)
+      };
+      save();
+      render();
+      buildHabitsSelector();
+    };
+    $('grid').appendChild(button);
+  });
+
+  $('habitsScore').textContent = 'Баллы привычек: ' + Math.max(0, 10 - selected.length) + '/10';
+}
+
+function buildScale(max) {
+  $('grid').className = 'grid';
+  $('habitsScore').hidden = true;
+  $('nutritionScore').hidden = true;
+  $('habitsScore').hidden = true;
+  $('grid').innerHTML = '';
+  for (let n = 1; n <= max; n++) {
+    const b = document.createElement('button');
+    b.className = 'num';
+    b.textContent = n;
+    b.onclick = () => pick(n);
+    $('grid').appendChild(b);
+  }
+}
+
+buildScale(10);
+document.querySelectorAll('.card[data-kind]').forEach(c => c.onclick = () => showScale(c.dataset.kind));
+document.querySelectorAll('.subcategory').forEach(c => c.onclick = () => showSubcategory(c.dataset.subkind));
+$('back').onclick = back;
+$('bodyBack').onclick = showHome;
+$('mindBack').onclick = showHome;
+$('habitsBack').onclick = showBodyMenu;
+$('bodyDetails').onclick = () => showBodyDetails();
+$('mindDetails').onclick = showMindMenu;
+$('prevMonth').onclick = () => {
+  calendarDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth() - 1, 1);
+  renderCalendar();
+};
+$('nextMonth').onclick = () => {
+  calendarDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 1);
+  renderCalendar();
+};
+if (inMax) { try { wa.BackButton.onClick(back); } catch (e) {} }
 document.addEventListener('visibilitychange', render);
 
 render();
